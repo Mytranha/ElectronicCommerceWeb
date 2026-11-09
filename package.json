@@ -1,0 +1,14 @@
+{
+  "name": "e-commerce-website",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "db:setup": "npm --prefix backend run db:setup"
+  },
+  "dependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
