@@ -27,11 +27,13 @@ model Order {
   id            String   @id @default(cuid())
   orderCode     String   @unique
   customerName  String
+  phone         String?  // Số điện thoại giao hàng
+  address       String?  // Địa chỉ giao hàng chi tiết
   companyName   String?
   taxCode       String?  // Mã số thuế xuất e-Invoice theo NĐ 123/2020/NĐ-CP
   totalAmount   Int
   vatAmount     Int
-  status        String   @default("Đang vận chuyển (Bảo hiểm rơi vỡ 100%)")
+  status        String   @default("Đang xử lý")
   invoiceIssued Boolean  @default(true)
   itemsJson     String   // Lưu danh sách sản phẩm trong đơn
   createdAt     DateTime @default(now())

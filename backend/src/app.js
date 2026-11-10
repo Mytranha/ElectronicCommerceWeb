@@ -37,26 +37,58 @@ app.get('/api/v1/orders', async (req, res, next) => {
   }
 });
 
-// API tạo đơn hàng mới khi khách Thanh toán
+// API tạo đơn hàng mới (Backend tự tính tiền để đảm bảo bảo mật P0)
 app.post('/api/v1/orders', async (req, res, next) => {
   try {
-    const { customerName, companyName, taxCode, totalAmount, vatAmount, items, shippingMethod } = req.body;
+    const { customerName, phone, address, companyName, taxCode, items, shippingFeeOption, paymentMethod } = req.body;
+
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: { message: 'Giỏ hàng không được để trống' } });
+    }
+
+    // 1. Truy vấn Database để lấy giá chuẩn của từng sản phẩm (Chống gian lận tiền từ client)
+    let calculatedSubtotal = 0;
+    const verifiedItems = [];
+
+    for (const item of items) {
+      const product = await prisma.product.findUnique({ where: { id: item.id } });
+      if (!product) {
+        return res.status(404).json({ error: { message: `Không tìm thấy sản phẩm với mã ${item.id}` } });
+      }
+      const qty = Number(item.qty || 1);
+      calculatedSubtotal += product.price * qty;
+      verifiedItems.push({
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        qty: qty
+      });
+    }
+
+    // 2. Tự tính toán VAT (8%) và phí vận chuyển tại Backend
+    const vatAmount = Math.round(calculatedSubtotal * 0.08);
+    const shippingFee = Number(shippingFeeOption || 45000);
+    const totalAmount = calculatedSubtotal + vatAmount + shippingFee;
+
     const orderCode = `VCH-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    // 3. Lưu vào Database
     const newOrder = await prisma.order.create({
       data: {
         orderCode,
-        customerName: customerName || 'Khách hàng cá nhân',
+        customerName: customerName || 'Khách hàng',
+        phone: phone || '',
+        address: address || '',
         companyName: companyName || null,
         taxCode: taxCode || null,
-        totalAmount: Number(totalAmount),
-        vatAmount: Number(vatAmount || 0),
-        status: shippingMethod
-          ? `Đang xử lý (${shippingMethod})`
-          : 'Đang vận chuyển (Bảo hiểm rơi vỡ 100%)',
+        totalAmount,
+        vatAmount,
+        status: 'Đang xử lý (Bảo hiểm rơi vỡ 100%)',
         invoiceIssued: Boolean(taxCode),
-        itemsJson: JSON.stringify(items || [])
+        itemsJson: JSON.stringify(verifiedItems)
       }
     });
+
     res.status(201).json({ data: newOrder });
   } catch (err) {
     next(err);
