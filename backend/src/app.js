@@ -27,7 +27,7 @@ app.get('/', (req, res) => {
 app.get('/api/v1/health', (req, res) => res.json({ data: { status: 'ok' } }));
 app.use('/api/v1/products', productRoutes);
 
-// API lấy danh sách đơn hàng từ Database
+// Fetch all orders
 app.get('/api/v1/orders', async (req, res, next) => {
   try {
     const orders = await prisma.order.findMany({ orderBy: { createdAt: 'desc' } });
@@ -37,23 +37,22 @@ app.get('/api/v1/orders', async (req, res, next) => {
   }
 });
 
-// API tạo đơn hàng mới (Backend tự tính tiền để đảm bảo bảo mật P0)
+// Create new order with server-side price verification
 app.post('/api/v1/orders', async (req, res, next) => {
   try {
     const { customerName, phone, address, companyName, taxCode, items, shippingFeeOption, paymentMethod } = req.body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: { message: 'Giỏ hàng không được để trống' } });
+      return res.status(400).json({ error: { message: 'Shopping cart cannot be empty' } });
     }
 
-    // 1. Truy vấn Database để lấy giá chuẩn của từng sản phẩm (Chống gian lận tiền từ client)
     let calculatedSubtotal = 0;
     const verifiedItems = [];
 
     for (const item of items) {
       const product = await prisma.product.findUnique({ where: { id: item.id } });
       if (!product) {
-        return res.status(404).json({ error: { message: `Không tìm thấy sản phẩm với mã ${item.id}` } });
+        return res.status(404).json({ error: { message: `Product with ID ${item.id} not found` } });
       }
       const qty = Number(item.qty || 1);
       calculatedSubtotal += product.price * qty;
@@ -65,31 +64,50 @@ app.post('/api/v1/orders', async (req, res, next) => {
       });
     }
 
-    // 2. Tự tính toán VAT (8%) và phí vận chuyển tại Backend
     const vatAmount = Math.round(calculatedSubtotal * 0.08);
     const shippingFee = Number(shippingFeeOption || 45000);
     const totalAmount = calculatedSubtotal + vatAmount + shippingFee;
 
     const orderCode = `VCH-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // 3. Lưu vào Database
     const newOrder = await prisma.order.create({
       data: {
         orderCode,
-        customerName: customerName || 'Khách hàng',
+        customerName: customerName || 'Valued Customer',
         phone: phone || '',
         address: address || '',
         companyName: companyName || null,
         taxCode: taxCode || null,
         totalAmount,
         vatAmount,
-        status: 'Đang xử lý (Bảo hiểm rơi vỡ 100%)',
+        status: `Processing (100% Breakage Insurance) - ${paymentMethod || 'Corporate QR Transfer'}`,
+        trackingNote: 'Order received & verified by V-CraftHub system.',
         invoiceIssued: Boolean(taxCode),
         itemsJson: JSON.stringify(verifiedItems)
       }
     });
 
     res.status(201).json({ data: newOrder });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update Order Status & Tracking Note in SQLite Database
+app.patch('/api/v1/orders/:orderCode/status', async (req, res, next) => {
+  try {
+    const { orderCode } = req.params;
+    const { status, trackingNote } = req.body;
+
+    const updated = await prisma.order.update({
+      where: { orderCode },
+      data: {
+        status,
+        ...(trackingNote !== undefined && { trackingNote })
+      }
+    });
+
+    res.json({ data: updated });
   } catch (err) {
     next(err);
   }

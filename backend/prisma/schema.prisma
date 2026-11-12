@@ -33,7 +33,8 @@ model Order {
   taxCode       String?  // Mã số thuế xuất e-Invoice theo NĐ 123/2020/NĐ-CP
   totalAmount   Int
   vatAmount     Int
-  status        String   @default("Đang xử lý")
+  status        String   @default("Đang xử lý") // Trạng thái đơn hàng: Đang xử lý, Đang giao, Đã giao,...
+  trackingNote  String?  // <-- BỔ SUNG: Ghi chú vận chuyển từ phía Admin
   invoiceIssued Boolean  @default(true)
   itemsJson     String   // Lưu danh sách sản phẩm trong đơn
   createdAt     DateTime @default(now())

@@ -1,13 +1,13 @@
-import React from 'react';
 import { Routes, Route } from 'react-router-dom';
-import HomePage from './pages/customer/HomePage.jsx';
-import ProductListPage from './pages/customer/ProductListPage.jsx';
+import HomePage from './pages/customer/HomePage';
 
-export default function App() {
+function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/products" element={<ProductListPage />} />
+      <Route path="/shop" element={<HomePage />} />
     </Routes>
   );
 }
+
+export default App;
