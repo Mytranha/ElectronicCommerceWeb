@@ -352,7 +352,7 @@ const initialProducts = [
     name: 'Ha Tinh Cu Do Peanut Ginger Candy',
     category: 'Tea & Incense',
     tag: 'Snack',
-    village: 'Cam Xuyen, Ha Tinit',
+    village: 'Cam Xuyen, Ha Tinh',
     artisan: 'Cam Xuyen Artisanal Sweets',
     ocop: 4,
     price: 95000,
