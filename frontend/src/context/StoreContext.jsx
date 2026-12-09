@@ -21,8 +21,10 @@ function readStored(storage, key, fallback) {
 }
 
 // A session token is kept only while it is still valid.
+// Customers stay signed in on this device (localStorage, 7 days); admin only for this tab.
+const storageFor = (key) => (key === 'vch_customer' ? localStorage : sessionStorage);
 function readSession(key) {
-  const s = readStored(sessionStorage, key, null);
+  const s = readStored(storageFor(key), key, null);
   return s && s.expiresAt > Date.now() ? s : null;
 }
 
@@ -113,8 +115,8 @@ export function StoreProvider({ children }) {
   // ---------- Customer phone verification (OTP) ----------
   const saveCustomer = useCallback((session) => {
     const value = session ? { ...session, expiresAt: Date.now() + session.expiresIn * 1000 } : null;
-    if (value) sessionStorage.setItem('vch_customer', JSON.stringify(value));
-    else sessionStorage.removeItem('vch_customer');
+    if (value) localStorage.setItem('vch_customer', JSON.stringify(value));
+    else localStorage.removeItem('vch_customer');
     setCustomer(value);
   }, []);
 
@@ -128,13 +130,21 @@ export function StoreProvider({ children }) {
     []
   );
 
+  const openSignIn = useCallback(
+    () => requireCustomer('Sign in with your phone number to track orders, write reviews and check out faster.'),
+    [requireCustomer]
+  );
+
   const finishVerify = useCallback(
     (session) => {
-      if (session) saveCustomer(session);
+      if (session) {
+        saveCustomer(session);
+        toast(`Signed in as ${session.phone}.`);
+      }
       verifyRequest?.resolve(session ? readSession('vch_customer') : null);
       setVerifyRequest(null);
     },
-    [verifyRequest, saveCustomer]
+    [verifyRequest, saveCustomer, toast]
   );
 
   // ---------- Admin ----------
@@ -163,6 +173,7 @@ export function StoreProvider({ children }) {
     customer,
     saveCustomer,
     requireCustomer,
+    openSignIn,
     verifyRequest,
     finishVerify,
     admin,

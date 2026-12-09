@@ -46,6 +46,17 @@ model Order {
   trackingNote   String?
   historyJson    String   @default("[]") // [{status, note, at}]
   invoiceIssued  Boolean  @default(false)
+  discountRate   Float    @default(0) // B2B volume tier (corporate gifting)
+  discountAmount Int      @default(0)
+  giftWrap       String   @default("none") // none | kraft | tet | lacquer
+  giftWrapFee    Int      @default(0)
+  giftMessage    String? // printed on a hand-written calligraphy card
+  giftFrom       String?
+  claimStatus    String? // breakage insurance: REQUESTED | APPROVED | REJECTED
+  claimNote      String?
+  claimResolution String?
+  claimAt        DateTime?
+  claimResolvedAt DateTime?
   itemsJson      String
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -63,4 +74,23 @@ model Review {
   createdAt DateTime @default(now())
 
   @@index([productId])
+}
+
+// Digital Craft Passport: one certificate of authenticity per unit sold.
+// Anyone can scan the QR code on the card to check the serial on /verify.
+model Certificate {
+  serial      String   @id
+  orderCode   String
+  productId   String
+  productName String
+  category    String
+  village     String
+  artisan     String
+  ocop        Int
+  unitNo      Int
+  unitsInLine Int
+  status      String   @default("VALID") // VALID | VOID (order cancelled)
+  issuedAt    DateTime @default(now())
+
+  @@index([orderCode])
 }

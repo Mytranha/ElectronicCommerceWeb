@@ -33,6 +33,8 @@ after(async () => {
       await prisma.product.update({ where: { id: it.id }, data: { stock: { increment: it.qty } } });
     }
   }
+  const codes = (await prisma.order.findMany({ where: { phone }, select: { orderCode: true } })).map((o) => o.orderCode);
+  await prisma.certificate.deleteMany({ where: { orderCode: { in: codes } } });
   await prisma.order.deleteMany({ where: { phone } });
   server.close();
   await prisma.$disconnect();
@@ -134,4 +136,72 @@ test('order status can only move forward', async () => {
   assert.equal(back.status, 400);
   const custCancel = await call('POST', `/orders/${order.orderCode}/cancel`, { token: customerToken });
   assert.equal(custCancel.status, 400, 'customer cannot cancel after packing');
+});
+
+test('B2B volume tier discount and gift wrap are priced on the server', async () => {
+  const product = await prisma.product.findFirst({ where: { active: true, stock: { gte: 10 }, price: { lt: 500000 } } });
+  const res = await call('POST', '/orders', {
+    token: customerToken,
+    body: {
+      customerName: 'Test Buyer',
+      address: '1 Test Street, District 1, HCMC',
+      items: [{ id: product.id, qty: 10 }],
+      companyName: 'Test Co',
+      taxCode: '0312345678',
+      giftWrap: 'tet',
+      giftMessage: 'Happy new year',
+      discountRate: 0.9,
+    },
+  });
+  assert.equal(res.status, 201);
+  const o = res.json.data;
+  const subtotal = product.price * 10;
+  assert.equal(o.discountRate, 0.05, 'client cannot choose its own discount');
+  assert.equal(o.discountAmount, Math.round(subtotal * 0.05));
+  assert.equal(o.giftWrapFee, 60000);
+  const taxable = subtotal - o.discountAmount + 60000;
+  assert.equal(o.vatAmount, Math.round(taxable * 0.08));
+  assert.equal(o.totalAmount, taxable + o.vatAmount + o.shippingFee);
+  assert.equal(o.certificates.length, 10, 'one certificate per unit');
+  await call('POST', `/orders/${o.orderCode}/cancel`, { token: customerToken });
+});
+
+test('Craft Passport serial can be verified publicly and is voided on cancel', async () => {
+  const product = await prisma.product.findFirst({ where: { active: true, stock: { gte: 1 } } });
+  const res = await call('POST', '/orders', {
+    token: customerToken,
+    body: { customerName: 'Nguyen Van Test', address: '1 Test Street, District 1, HCMC', items: [{ id: product.id, qty: 1 }] },
+  });
+  const serial = res.json.data.certificates[0].serial;
+  const check = await call('GET', `/certificates/${serial}`);
+  assert.equal(check.status, 200);
+  assert.equal(check.json.data.status, 'VALID');
+  assert.equal(check.json.data.product.id, product.id);
+  assert.equal(check.json.data.ownerHint, 'N. V. Test');
+  assert.equal(JSON.stringify(check.json.data).includes(phone), false, 'phone is never exposed');
+  await call('POST', `/orders/${res.json.data.orderCode}/cancel`, { token: customerToken });
+  const voided = await call('GET', `/certificates/${serial}`);
+  assert.equal(voided.json.data.status, 'VOID');
+  const fake = await call('GET', '/certificates/VC-CE26-ZZZZZZ');
+  assert.equal(fake.status, 404);
+});
+
+test('breakage claim only after delivery, then resolved by admin', async () => {
+  const product = await prisma.product.findFirst({ where: { active: true, stock: { gte: 1 } } });
+  const { orderCode } = (await call('POST', '/orders', {
+    token: customerToken,
+    body: { customerName: 'Test Buyer', address: '1 Test Street, District 1, HCMC', items: [{ id: product.id, qty: 1 }] },
+  })).json.data;
+  const early = await call('POST', `/orders/${orderCode}/claim`, { token: customerToken, body: { note: 'The vase arrived broken in two.' } });
+  assert.equal(early.status, 400);
+  const done = await call('PATCH', `/orders/${orderCode}/status`, { token: adminToken, body: { status: 'DELIVERED' } });
+  assert.equal(done.status, 200);
+  const claim = await call('POST', `/orders/${orderCode}/claim`, { token: customerToken, body: { note: 'The vase arrived broken in two.' } });
+  assert.equal(claim.status, 200);
+  assert.equal(claim.json.data.claimStatus, 'REQUESTED');
+  const again = await call('POST', `/orders/${orderCode}/claim`, { token: customerToken, body: { note: 'Second claim on same order.' } });
+  assert.equal(again.status, 400);
+  const resolved = await call('PATCH', `/orders/${orderCode}/claim`, { token: adminToken, body: { decision: 'APPROVED' } });
+  assert.equal(resolved.status, 200);
+  assert.equal(resolved.json.data.claimStatus, 'APPROVED');
 });

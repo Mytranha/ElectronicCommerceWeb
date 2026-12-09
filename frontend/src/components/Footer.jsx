@@ -33,6 +33,9 @@ export default function Footer() {
           <h2 className="text-xs font-bold uppercase tracking-wider text-white">About</h2>
           <ul className="space-y-2 text-xs text-stone-400">
             <li><Link className="hover:text-white" to="/help/about">Our mission & OCOP</Link></li>
+            <li><Link className="hover:text-white" to="/help/passport">Craft Passport</Link></li>
+            <li><Link className="hover:text-white" to="/verify">Verify a piece</Link></li>
+            <li><Link className="hover:text-white" to="/help/corporate">Corporate gifting</Link></li>
             <li><Link className="hover:text-white" to="/help/terms">Terms of sale</Link></li>
             <li><Link className="hover:text-white" to="/help/privacy">Privacy policy</Link></li>
           </ul>

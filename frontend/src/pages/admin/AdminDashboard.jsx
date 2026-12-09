@@ -61,11 +61,16 @@ export default function AdminDashboard() {
         <p className="text-sm text-stone-500">Live figures from all orders in the database (cancelled orders excluded).</p>
       </div>
 
-      {(t.paymentsAwaiting > 0 || stats.lowStock.length > 0) && (
+      {(t.paymentsAwaiting > 0 || stats.lowStock.length > 0 || t.openClaims > 0) && (
         <div className="flex flex-wrap gap-3 text-sm">
           {t.paymentsAwaiting > 0 && (
             <Link to="/admin/orders?status=PENDING" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2 font-semibold text-amber-950">
               ⚠ {t.paymentsAwaiting} bank transfer{t.paymentsAwaiting > 1 ? 's' : ''} waiting for confirmation →
+            </Link>
+          )}
+          {t.openClaims > 0 && (
+            <Link to="/admin/orders?claims=open" className="rounded-2xl border border-red-300 bg-red-50 px-4 py-2 font-semibold text-red-900">
+              🛡️ {t.openClaims} breakage claim{t.openClaims > 1 ? 's' : ''} to review →
             </Link>
           )}
           {stats.lowStock.length > 0 && (
@@ -81,6 +86,10 @@ export default function AdminDashboard() {
         <Tile label="Orders" value={t.validOrders} sub={`${t.cancelledOrders} cancelled · ${t.b2bOrders} B2B`} />
         <Tile label="Average order value" value={formatCompactVND(t.averageOrderValue)} sub={`${t.unitsSold} units sold`} />
         <Tile label="Customers" value={t.customers} sub={`${t.repeatCustomers} returning`} />
+        <Tile label="Gift orders" value={t.giftOrders} sub={`Gift wrap revenue ${formatVND(t.giftWrapRevenue)}`} />
+        <Tile label="Corporate discounts given" value={formatCompactVND(t.discountGiven)} sub="B2B volume tiers (5 / 8 / 12%)" />
+        <Tile label="Bank transfers to confirm" value={t.paymentsAwaiting} sub="VietQR payments reported by customers" />
+        <Tile label="Open breakage claims" value={t.openClaims} sub="Within the 7-day insurance window" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">

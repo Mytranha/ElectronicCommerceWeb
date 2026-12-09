@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
 
@@ -6,7 +6,7 @@ const linkCls = ({ isActive }) =>
   `border-b-2 pb-1 transition hover:text-black ${isActive ? 'border-clay text-clay' : 'border-transparent'}`;
 
 export default function Header() {
-  const { cartCount, setCartOpen, customer, saveCustomer, admin, saveAdmin, toast } = useStore();
+  const { cartCount, setCartOpen, customer, saveCustomer, openSignIn, admin, saveAdmin, toast } = useStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
@@ -22,7 +22,8 @@ export default function Header() {
   const nav = [
     { to: '/', label: 'Home', end: true },
     { to: '/shop', label: 'Shop' },
-    { to: '/advisor', label: '✨ Gift Advisor' },
+    { to: '/advisor', label: '✨ Gift Concierge' },
+    { to: '/verify', label: 'Verify' },
     ...(admin ? [] : [{ to: '/orders', label: 'My Orders' }]),
     { to: '/admin', label: admin ? 'Dashboard' : 'Admin' },
   ];
@@ -45,7 +46,7 @@ export default function Header() {
           {admin && <span className="hidden rounded-md bg-stone-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-400 sm:inline">Admin</span>}
         </div>
 
-        <nav className="hidden items-center gap-7 text-sm font-semibold text-stone-700 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-5 text-sm font-semibold text-stone-700 md:flex" aria-label="Main">
           {nav.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={linkCls}>
               {n.label}
@@ -83,16 +84,18 @@ export default function Header() {
             </button>
           ) : (
             <>
-              {customer && (
-                <button
-                  onClick={() => {
+              {customer ? (
+                <AccountMenu
+                  phone={customer.phone}
+                  onSignOut={() => {
                     saveCustomer(null);
-                    toast('Phone session ended.', 'info');
+                    toast('Signed out.', 'info');
+                    navigate('/');
                   }}
-                  title="End phone session"
-                  className="hidden items-center gap-1 rounded-full bg-amber-100 px-3 py-1.5 text-[11px] font-semibold text-stone-800 hover:bg-amber-200 lg:flex"
-                >
-                  📱 {customer.phone} ✓
+                />
+              ) : (
+                <button onClick={openSignIn} className="flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-800 hover:bg-stone-100">
+                  📱 <span className="hidden sm:inline">Sign in</span>
                 </button>
               )}
               <button
@@ -121,5 +124,46 @@ export default function Header() {
         </nav>
       )}
     </header>
+  );
+}
+
+function AccountMenu({ phone, onSignOut }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-2 text-xs font-bold text-stone-800 hover:bg-amber-200"
+      >
+        📱 <span className="hidden sm:inline">{phone}</span> ▾
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-stone-200 bg-white text-sm shadow-xl">
+          <p className="border-b px-4 py-3 text-xs text-stone-500">
+            Signed in as <strong className="text-stone-800">{phone}</strong>
+          </p>
+          <Link role="menuitem" to="/orders" className="block px-4 py-2.5 hover:bg-cream">
+            📦 My orders
+          </Link>
+          <Link role="menuitem" to="/verify" className="block px-4 py-2.5 hover:bg-cream">
+            🔎 Verify a Craft Passport
+          </Link>
+          <button role="menuitem" onClick={onSignOut} className="block w-full px-4 py-2.5 text-left font-semibold text-red-700 hover:bg-red-50">
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

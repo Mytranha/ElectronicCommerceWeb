@@ -58,3 +58,32 @@ export function shippingFeeFor(methodId, subtotal) {
   if (option.freeFrom && subtotal >= option.freeFrom) return 0;
   return option.fee;
 }
+
+// Corporate gifting: B2B orders (with a tax code) get a volume discount on merchandise.
+export const B2B_TIERS = [
+  { minUnits: 10, rate: 0.05 },
+  { minUnits: 30, rate: 0.08 },
+  { minUnits: 50, rate: 0.12 },
+];
+
+export function b2bTierFor(units, isB2B) {
+  if (!isB2B) return null;
+  return [...B2B_TIERS].reverse().find((t) => units >= t.minUnits) || null;
+}
+
+// Gift presentation chosen at checkout. A calligraphy card is free whenever a message is written.
+export const GIFT_WRAPS = [
+  { id: 'none', label: 'Standard shockproof packing', description: 'Plain box, 3-layer foam', fee: 0 },
+  { id: 'kraft', label: 'Eco kraft box & dó paper', description: 'Recycled kraft, hand-made dó paper wrap', fee: 30000 },
+  { id: 'tet', label: 'Tết red & gold gift box', description: 'Lucky red box with gold foil and ribbon', fee: 60000 },
+  { id: 'lacquer', label: 'Ha Thai lacquer keepsake box', description: 'Reusable hand-lacquered box, a gift in itself', fee: 150000 },
+];
+
+export const CLAIM_WINDOW_DAYS = 7; // breakage claims accepted within 7 days of delivery
+
+export const CATEGORY_CODES = {
+  'Traditional Ceramics': 'CE',
+  'Silk & Lacquer': 'SL',
+  'Tea & Incense': 'TI',
+  'Gift Bundles': 'GB',
+};

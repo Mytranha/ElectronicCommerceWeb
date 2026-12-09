@@ -45,11 +45,11 @@ export default function OrdersPage() {
     return (
       <div className="mx-auto max-w-2xl px-6 py-16">
         <EmptyState
-          title="Track your orders"
-          text="Verify the phone number you used at checkout. We will send a one-time code so only you can see your orders."
+          title="Sign in to see your orders"
+          text="Use the phone number you ordered with. We send a one-time code so only you can see your orders."
           action={
             <button className={btn.primary} onClick={() => requireCustomer('Enter the phone number you used when ordering.')}>
-              Verify my phone number
+              Sign in with phone
             </button>
           }
         />

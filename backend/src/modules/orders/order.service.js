@@ -6,6 +6,10 @@ import {
   PAYMENT_METHODS,
   ORDER_FLOW,
   DEFAULT_STATUS_NOTES,
+  GIFT_WRAPS,
+  CATEGORY_CODES,
+  CLAIM_WINDOW_DAYS,
+  b2bTierFor,
   shippingFeeFor,
 } from '../../config/business.js';
 import { badRequest, conflict, notFound } from '../../utils/http.js';
@@ -27,6 +31,37 @@ function newOrderCode() {
   const d = new Date();
   const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   return `VCH-${ymd}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+}
+
+// Serial of a Craft Passport certificate, e.g. VC-CE26-7K2M9Q (no 0/O/1/I to avoid misreading).
+const SERIAL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function newSerial(category, date = new Date()) {
+  const bytes = crypto.randomBytes(6);
+  const tail = [...bytes].map((b) => SERIAL_ALPHABET[b % SERIAL_ALPHABET.length]).join('');
+  return `VC-${CATEGORY_CODES[category] || 'XX'}${String(date.getFullYear()).slice(2)}-${tail}`;
+}
+
+export function certificatesFor(orderCode, products, verifiedItems, issuedAt = new Date()) {
+  const certs = [];
+  for (const it of verifiedItems) {
+    const product = products.get(it.id);
+    for (let unit = 1; unit <= it.qty; unit += 1) {
+      certs.push({
+        serial: newSerial(product.category, issuedAt),
+        orderCode,
+        productId: product.id,
+        productName: product.name,
+        category: product.category,
+        village: product.village,
+        artisan: product.artisan,
+        ocop: product.ocop,
+        unitNo: unit,
+        unitsInLine: it.qty,
+        issuedAt,
+      });
+    }
+  }
+  return certs;
 }
 
 function readItems(rawItems) {
@@ -59,6 +94,12 @@ export async function createOrder(body, phone) {
   const paymentMethod = String(body.paymentMethod || 'COD');
   if (!PAYMENT_METHODS.some((m) => m.id === paymentMethod)) throw badRequest('Unknown payment method.');
 
+  const giftWrapId = String(body.giftWrap || 'none');
+  const wrap = GIFT_WRAPS.find((w) => w.id === giftWrapId);
+  if (!wrap) throw badRequest('Unknown gift wrap option.');
+  const giftMessage = cleanText(body.giftMessage, { field: 'Gift message', max: 200 });
+  const giftFrom = giftMessage ? cleanText(body.giftFrom, { field: 'Gift card signature', max: 60 }) : null;
+
   const items = readItems(body.items);
 
   return prisma.$transaction(async (tx) => {
@@ -81,9 +122,15 @@ export async function createOrder(body, phone) {
     }
 
     const subtotal = verifiedItems.reduce((s, it) => s + it.price * it.qty, 0);
-    const vatAmount = Math.round(subtotal * VAT_RATE);
-    const shippingFee = shippingFeeFor(shippingMethod, subtotal);
-    const totalAmount = subtotal + vatAmount + shippingFee;
+    const units = verifiedItems.reduce((s, it) => s + it.qty, 0);
+    const tier = b2bTierFor(units, Boolean(taxCode));
+    const discountRate = tier ? tier.rate : 0;
+    const discountAmount = Math.round(subtotal * discountRate);
+    const giftWrapFee = wrap.fee;
+    const taxable = subtotal - discountAmount + giftWrapFee;
+    const vatAmount = Math.round(taxable * VAT_RATE);
+    const shippingFee = shippingFeeFor(shippingMethod, subtotal - discountAmount);
+    const totalAmount = taxable + vatAmount + shippingFee;
     const now = new Date().toISOString();
 
     let orderCode = newOrderCode();
@@ -109,10 +156,18 @@ export async function createOrder(body, phone) {
         trackingNote: DEFAULT_STATUS_NOTES.PENDING,
         historyJson: JSON.stringify([{ status: 'PENDING', note: DEFAULT_STATUS_NOTES.PENDING, at: now }]),
         invoiceIssued: Boolean(taxCode),
+        discountRate,
+        discountAmount,
+        giftWrap: wrap.id,
+        giftWrapFee,
+        giftMessage,
+        giftFrom,
         itemsJson: JSON.stringify(verifiedItems),
       },
     });
-    return serializeOrder(order);
+    const certificates = certificatesFor(orderCode, byId, verifiedItems);
+    await tx.certificate.createMany({ data: certificates });
+    return { ...serializeOrder(order), certificates };
   });
 }
 
@@ -142,6 +197,7 @@ export async function changeStatus(orderCode, nextStatus, note, { by }) {
         throw badRequest('This order has already been packed and can no longer be cancelled online. Please contact support.');
       }
       await restock(tx, order);
+      await tx.certificate.updateMany({ where: { orderCode }, data: { status: 'VOID' } });
     } else {
       const from = ORDER_FLOW.indexOf(order.status);
       const to = ORDER_FLOW.indexOf(nextStatus);
@@ -171,5 +227,43 @@ export async function changePayment(orderCode, paymentStatus) {
   const order = await prisma.order.findUnique({ where: { orderCode } });
   if (!order) throw notFound(`Order ${orderCode} not found.`);
   const updated = await prisma.order.update({ where: { orderCode }, data: { paymentStatus } });
+  return serializeOrder(updated);
+}
+
+export function deliveredAt(order) {
+  const entry = serializeOrder(order).history.find((h) => h.status === 'DELIVERED');
+  return entry ? new Date(entry.at) : null;
+}
+
+// Breakage insurance: the customer reports damage within the claim window after delivery.
+export async function requestClaim(order, rawNote) {
+  const claimNote = cleanText(rawNote, { field: 'Description of the damage', min: 10, max: 500, required: true });
+  if (order.status !== 'DELIVERED') throw badRequest('A breakage claim can be made once the order has been delivered.');
+  if (order.claimStatus) throw badRequest('A claim has already been made for this order.');
+  const delivered = deliveredAt(order);
+  if (delivered && Date.now() - delivered.getTime() > CLAIM_WINDOW_DAYS * 86400000) {
+    throw badRequest(`Claims are accepted within ${CLAIM_WINDOW_DAYS} days of delivery.`);
+  }
+  const updated = await prisma.order.update({
+    where: { orderCode: order.orderCode },
+    data: { claimStatus: 'REQUESTED', claimNote, claimAt: new Date() },
+  });
+  return serializeOrder(updated);
+}
+
+export async function resolveClaim(orderCode, decision, rawNote) {
+  if (!['APPROVED', 'REJECTED'].includes(decision)) throw badRequest('Decision must be APPROVED or REJECTED.');
+  const order = await prisma.order.findUnique({ where: { orderCode } });
+  if (!order) throw notFound(`Order ${orderCode} not found.`);
+  if (order.claimStatus !== 'REQUESTED') throw badRequest('There is no open claim on this order.');
+  const fallback =
+    decision === 'APPROVED'
+      ? 'Approved: a free replacement is being packed and shipped with insurance.'
+      : 'Rejected: the photos show the item intact. Please contact support if you disagree.';
+  const claimResolution = cleanText(rawNote, { field: 'Resolution note', max: 300 }) || fallback;
+  const updated = await prisma.order.update({
+    where: { orderCode },
+    data: { claimStatus: decision, claimResolution, claimResolvedAt: new Date() },
+  });
   return serializeOrder(updated);
 }

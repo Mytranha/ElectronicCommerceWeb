@@ -25,7 +25,9 @@ router.get(
     const grossRevenue = valid.reduce((s, o) => s + o.totalAmount, 0);
     const vatCollected = valid.reduce((s, o) => s + o.vatAmount, 0);
     const shippingCollected = valid.reduce((s, o) => s + o.shippingFee, 0);
-    const merchandiseRevenue = valid.reduce((s, o) => s + o.subtotal, 0);
+    const merchandiseRevenue = valid.reduce((s, o) => s + o.subtotal - (o.discountAmount || 0), 0);
+    const discountGiven = valid.reduce((s, o) => s + (o.discountAmount || 0), 0);
+    const giftWrapRevenue = valid.reduce((s, o) => s + (o.giftWrapFee || 0), 0);
     const unitsSold = valid.reduce((s, o) => s + o.items.reduce((n, it) => n + it.qty, 0), 0);
 
     const byStatus = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0]));
@@ -43,7 +45,7 @@ router.get(
     for (const o of valid) {
       const idx = dailyIndex.get(dayKey(o.createdAt));
       if (idx !== undefined) {
-        daily[idx].revenue += o.subtotal;
+        daily[idx].revenue += o.subtotal - (o.discountAmount || 0);
         daily[idx].orders += 1;
       }
     }
@@ -77,6 +79,10 @@ router.get(
           b2bOrders: valid.filter((o) => o.taxCode).length,
           customers: new Set(valid.map((o) => o.phone)).size,
           repeatCustomers: [...valid.reduce((m, o) => m.set(o.phone, (m.get(o.phone) || 0) + 1), new Map()).values()].filter((n) => n > 1).length,
+          discountGiven,
+          giftWrapRevenue,
+          giftOrders: valid.filter((o) => o.giftMessage || (o.giftWrap && o.giftWrap !== 'none')).length,
+          openClaims: orders.filter((o) => o.claimStatus === 'REQUESTED').length,
           paymentsAwaiting: orders.filter((o) => o.paymentStatus === 'AWAITING_CONFIRMATION').length,
         },
         byStatus,

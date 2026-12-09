@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import { ProductImage, Spinner, btn } from '../components/ui.jsx';
@@ -11,11 +12,58 @@ const CATEGORY_CARDS = [
 ];
 
 const PROMISES = [
-  { icon: '🏺', title: 'Verified origin', text: 'Every item shows its craft village, artisan and OCOP rating.' },
-  { icon: '🛡️', title: '100% breakage insurance', text: 'Shockproof packing; broken on arrival means a free replacement.' },
-  { icon: '✨', title: 'Feng Shui gift advisor', text: 'Find a gift that suits the recipient’s element and your budget.' },
-  { icon: '🧾', title: 'VAT e-invoice for companies', text: 'Enter a tax code at checkout for corporate gifting.' },
+  { icon: '🪪', title: 'Craft Passport', text: 'Every piece is numbered. Scan its QR code to see the village and artisan, and spot fakes.', to: '/verify' },
+  { icon: '✨', title: 'Gift Concierge', text: 'Reads the recipient’s destiny (mệnh), builds gift sets in budget and drafts a calligraphy card.', to: '/advisor' },
+  { icon: '🛡️', title: 'Breakage insurance', text: 'Shockproof packing. Report a crack within 7 days and we send a free replacement.', to: '/help/returns' },
+  { icon: '🏢', title: 'Corporate gifting', text: 'VAT e-invoice and up to 12% off from 10 units, with Tết boxes and greeting cards.', to: '/help/corporate' },
 ];
+
+function VerifyTeaser() {
+  const [serial, setSerial] = useState('');
+  const navigate = useNavigate();
+  return (
+    <section className="mx-auto max-w-7xl px-6">
+      <div className="grid items-center gap-8 rounded-3xl border border-stone-200 bg-white p-8 shadow-sm md:grid-cols-2 md:p-12">
+        <div className="space-y-4">
+          <span className="rounded-full bg-forest/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-forest">Why buy from us</span>
+          <h2 className="font-serif text-3xl font-bold md:text-4xl">Real craft, provable.</h2>
+          <p className="text-sm leading-relaxed text-stone-600">
+            Marketplaces are full of factory copies sold as “Bat Trang” or “Van Phuc”. Every V-CraftHub piece leaves the workshop with a numbered <strong>Craft Passport</strong> naming its village and artisan. Whoever receives your gift can scan
+            it and check it in seconds.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              navigate(`/verify/${serial.trim().toUpperCase() || 'VC-CE26-CHUDAU'}`);
+            }}
+            className="flex max-w-md gap-2"
+          >
+            <label htmlFor="home-serial" className="sr-only">
+              Certificate serial
+            </label>
+            <input id="home-serial" value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="VC-CE26-CHUDAU" className="w-full rounded-full border border-stone-300 bg-cream px-4 py-2.5 font-mono text-sm uppercase" />
+            <button className={btn.dark}>Verify</button>
+          </form>
+        </div>
+        <div className="relative mx-auto w-full max-w-sm rotate-2 rounded-2xl border-4 border-double border-[#B8892F] bg-[#FBF7EF] p-6 shadow-xl">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-clay">Craft Passport</p>
+          <p className="font-serif text-xl font-bold">Certificate of Authenticity</p>
+          <p className="mt-3 font-serif text-lg">Chu Dau 24K Gold Ceramic Vase</p>
+          <p className="text-xs text-stone-600">Chu Dau, Hai Duong · Master Artisan Tran Do</p>
+          <p className="text-xs text-amber-600">★★★★★ OCOP</p>
+          <div className="mt-4 flex items-end justify-between">
+            <p className="font-mono text-sm font-bold">VC-CE26-CHUDAU</p>
+            <span className="grid h-16 w-16 grid-cols-4 gap-0.5 rounded bg-white p-1 ring-1 ring-stone-200" aria-hidden="true">
+              {Array.from({ length: 16 }, (_, i) => (
+                <span key={i} className={[0, 2, 3, 5, 6, 9, 10, 12, 15].includes(i) ? 'bg-forest' : 'bg-white'} />
+              ))}
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function HomePage() {
   const { products, productsState } = useStore();
@@ -41,7 +89,7 @@ export default function HomePage() {
               Shop the collection
             </Link>
             <Link to="/advisor" className="rounded-full bg-clay px-7 py-3.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-clay-dark">
-              Find a gift with AI
+              Ask the Gift Concierge
             </Link>
           </div>
         </div>
@@ -49,13 +97,13 @@ export default function HomePage() {
 
       <section className="mx-auto grid max-w-7xl gap-4 px-6 sm:grid-cols-2 lg:grid-cols-4" aria-label="Our promises">
         {PROMISES.map((p) => (
-          <div key={p.title} className="rounded-3xl border border-stone-200 bg-white p-5">
+          <Link key={p.title} to={p.to} className="rounded-3xl border border-stone-200 bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-md">
             <p className="text-2xl" aria-hidden="true">
               {p.icon}
             </p>
             <h2 className="mt-2 font-serif text-lg font-bold text-stone-900">{p.title}</h2>
             <p className="mt-1 text-sm text-stone-600">{p.text}</p>
-          </div>
+          </Link>
         ))}
       </section>
 
@@ -74,6 +122,8 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      <VerifyTeaser />
 
       <section className="mx-auto max-w-7xl space-y-6 px-6">
         <div className="flex items-end justify-between gap-4">
@@ -98,13 +148,13 @@ export default function HomePage() {
       <section className="mx-auto max-w-7xl px-6">
         <div className="grid items-center gap-8 overflow-hidden rounded-3xl bg-gradient-to-r from-[#5A2310] to-forest p-8 text-white shadow-xl md:grid-cols-2 md:p-12">
           <div className="space-y-4">
-            <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-wider">E-Commerce 4.0</span>
+            <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-wider">Gift Concierge</span>
             <h2 className="font-serif text-3xl font-bold md:text-4xl">Not sure what to give?</h2>
             <p className="text-sm text-stone-200">
-              Tell our advisor the budget, the occasion and the recipient’s birth year. It works out their Five-Element destiny (Ngũ Hành) and ranks the gifts that suit them best — with a reason for each.
+              Five quick questions. The concierge reads the recipient’s destiny from their birth year (e.g. 1990 → Lộ Bàng Thổ), keeps out materials that clash with it, builds three gift sets in your budget and drafts a calligraphy card for the occasion.
             </p>
             <Link to="/advisor" className="inline-flex rounded-full bg-white px-6 py-3 text-xs font-bold uppercase tracking-wider text-stone-900 hover:bg-stone-200">
-              Try the Gift Advisor
+              Start the concierge
             </Link>
           </div>
           <ul className="grid grid-cols-5 gap-2 text-center text-xs font-bold">

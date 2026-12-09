@@ -15,6 +15,8 @@ import CheckoutPage from './pages/CheckoutPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import OrderDetailPage from './pages/OrderDetailPage.jsx';
 import InvoicePage from './pages/InvoicePage.jsx';
+import CertificatesPage from './pages/CertificatesPage.jsx';
+import VerifyPage from './pages/VerifyPage.jsx';
 import HelpPage from './pages/HelpPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
@@ -70,6 +72,9 @@ export default function App() {
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:code" element={<OrderDetailPage />} />
           <Route path="/orders/:code/invoice" element={<InvoicePage />} />
+          <Route path="/orders/:code/certificates" element={<CertificatesPage />} />
+          <Route path="/verify" element={<VerifyPage />} />
+          <Route path="/verify/:serial" element={<VerifyPage />} />
           <Route path="/help/:slug" element={<HelpPage />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboard />} />

@@ -23,7 +23,7 @@ export default function InvoicePage() {
   if (!token)
     return (
       <div className="mx-auto max-w-2xl px-6 py-16">
-        <EmptyState title="Verify to view this invoice" action={<button className={btn.primary} onClick={() => requireCustomer()}>Verify phone number</button>} />
+        <EmptyState title="Sign in to view this invoice" action={<button className={btn.primary} onClick={() => requireCustomer()}>Sign in with phone</button>} />
       </div>
     );
   if (error) return <div className="mx-auto max-w-2xl px-6 py-16"><EmptyState title="Invoice not available" text={error} /></div>;
@@ -94,7 +94,10 @@ export default function InvoicePage() {
             ))}
           </tbody>
           <tfoot>
-            <tr><td colSpan={3} className="pt-3 text-right text-stone-600">Subtotal (before VAT)</td><td className="pt-3 text-right">{formatVND(order.subtotal)}</td></tr>
+            <tr><td colSpan={3} className="pt-3 text-right text-stone-600">Merchandise</td><td className="pt-3 text-right">{formatVND(order.subtotal)}</td></tr>
+            {order.discountAmount > 0 && <tr><td colSpan={3} className="text-right text-stone-600">Corporate volume discount ({Math.round(order.discountRate * 100)}%)</td><td className="text-right">− {formatVND(order.discountAmount)}</td></tr>}
+            {order.giftWrapFee > 0 && <tr><td colSpan={3} className="text-right text-stone-600">Gift wrapping</td><td className="text-right">{formatVND(order.giftWrapFee)}</td></tr>}
+            <tr><td colSpan={3} className="text-right text-stone-600">Amount before VAT</td><td className="text-right">{formatVND(order.subtotal - order.discountAmount + order.giftWrapFee)}</td></tr>
             <tr><td colSpan={3} className="text-right text-stone-600">VAT 8%</td><td className="text-right">{formatVND(order.vatAmount)}</td></tr>
             <tr><td colSpan={3} className="text-right text-stone-600">Insured shipping</td><td className="text-right">{formatVND(order.shippingFee)}</td></tr>
             <tr className="text-base font-bold"><td colSpan={3} className="pt-2 text-right">Total payable</td><td className="pt-2 text-right text-clay">{formatVND(order.totalAmount)}</td></tr>

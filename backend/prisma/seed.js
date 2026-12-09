@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -524,15 +525,19 @@ const sampleReviews = [
 const day = 24 * 60 * 60 * 1000;
 const at = (daysAgo) => new Date(Date.now() - daysAgo * day);
 
-function buildOrder({ code, name, phone, address, items, shippingMethod, shippingFee, paymentMethod, paymentStatus, status, daysAgo, companyName = null, taxCode = null }) {
+function buildOrder({ code, name, phone, address, items, shippingMethod, shippingFee, paymentMethod, paymentStatus, status, daysAgo, companyName = null, taxCode = null, discountRate = 0, giftWrap = 'none', giftWrapFee = 0, giftMessage = null, giftFrom = null, claim = null }) {
   const subtotal = items.reduce((s, it) => s + it.price * it.qty, 0);
-  const vatAmount = Math.round(subtotal * 0.08);
+  const discountAmount = Math.round(subtotal * discountRate);
+  const taxable = subtotal - discountAmount + giftWrapFee;
+  const vatAmount = Math.round(taxable * 0.08);
   const steps = ['PENDING', 'CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED'];
   const reached = status === 'CANCELLED' ? ['PENDING', 'CANCELLED'] : steps.slice(0, steps.indexOf(status) + 1);
   const history = reached.map((st, i) => ({ status: st, note: null, at: new Date(at(daysAgo).getTime() + i * 6 * 3600 * 1000).toISOString() }));
   return {
     orderCode: code, customerName: name, phone, address, companyName, taxCode,
-    subtotal, vatAmount, shippingMethod, shippingFee, totalAmount: subtotal + vatAmount + shippingFee,
+    subtotal, vatAmount, shippingMethod, shippingFee, totalAmount: taxable + vatAmount + shippingFee,
+    discountRate, discountAmount, giftWrap, giftWrapFee, giftMessage, giftFrom,
+    ...(claim ? { claimStatus: 'REQUESTED', claimNote: claim, claimAt: at(daysAgo - 2) } : {}),
     paymentMethod, paymentStatus, status, historyJson: JSON.stringify(history),
     invoiceIssued: Boolean(taxCode), itemsJson: JSON.stringify(items), createdAt: at(daysAgo),
   };
@@ -540,17 +545,51 @@ function buildOrder({ code, name, phone, address, items, shippingMethod, shippin
 
 const p = (id) => {
   const prod = initialProducts.find((x) => x.id === id);
-  return { id: prod.id, name: prod.name, price: prod.price, category: prod.category };
+  return { id: prod.id, name: prod.name, price: prod.price, category: prod.category, image: prod.image };
 };
 
 const sampleOrders = [
-  buildOrder({ code: 'VCH-2026-8821', name: 'Nguyen Minh Quan', phone: '0903123456', address: '12 Le Loi, Ben Nghe Ward, District 1, Ho Chi Minh City', items: [{ ...p('SP01'), qty: 2 }, { ...p('SP03'), qty: 1 }], shippingMethod: 'vip_b2b', shippingFee: 0, paymentMethod: 'BANK_QR', paymentStatus: 'PAID', status: 'DELIVERED', daysAgo: 12, companyName: 'Asia International Trading Co., Ltd', taxCode: '0316889921' }),
-  buildOrder({ code: 'VCH-2026-4410', name: 'Tran Thi Mai', phone: '0911222333', address: '45 Nguyen Trai, Thanh Xuan, Hanoi', items: [{ ...p('SP02'), qty: 1 }], shippingMethod: 'standard', shippingFee: 45000, paymentMethod: 'COD', paymentStatus: 'PAID', status: 'DELIVERED', daysAgo: 9 }),
+  buildOrder({ code: 'VCH-2026-8821', name: 'Nguyen Minh Quan', phone: '0903123456', address: '12 Le Loi, Ben Nghe Ward, District 1, Ho Chi Minh City', items: [{ ...p('SP01'), qty: 2 }, { ...p('SP03'), qty: 1 }], shippingMethod: 'vip_b2b', shippingFee: 0, paymentMethod: 'BANK_QR', paymentStatus: 'PAID', status: 'DELIVERED', daysAgo: 12, companyName: 'Asia International Trading Co., Ltd', taxCode: '0316889921', giftWrap: 'lacquer', giftWrapFee: 150000, giftMessage: 'Kính chúc Quý đối tác một năm mới An Khang Thịnh Vượng. Thank you for ten years of partnership.', giftFrom: 'Asia International Trading' }),
+  buildOrder({ code: 'VCH-2026-4410', name: 'Tran Thi Mai', phone: '0911222333', address: '45 Nguyen Trai, Thanh Xuan, Hanoi', items: [{ ...p('SP02'), qty: 1 }], shippingMethod: 'standard', shippingFee: 45000, paymentMethod: 'COD', paymentStatus: 'PAID', status: 'DELIVERED', daysAgo: 6, claim: 'One of the six tea cups arrived with a crack along the rim. The outer box was dented on one corner.' }),
   buildOrder({ code: 'VCH-2026-5032', name: 'Le Van Phuc', phone: '0988777666', address: '7 Tran Phu, Hai Chau, Da Nang', items: [{ ...p('SP05'), qty: 2 }, { ...p('SP07'), qty: 1 }], shippingMethod: 'standard', shippingFee: 45000, paymentMethod: 'BANK_QR', paymentStatus: 'PAID', status: 'SHIPPING', daysAgo: 5 }),
   buildOrder({ code: 'VCH-2026-6178', name: 'Pham Lan Anh', phone: '0903123456', address: '88 Vo Van Tan, District 3, Ho Chi Minh City', items: [{ ...p('SP04'), qty: 1 }], shippingMethod: 'express', shippingFee: 95000, paymentMethod: 'COD', paymentStatus: 'UNPAID', status: 'PACKED', daysAgo: 3 }),
-  buildOrder({ code: 'VCH-2026-7290', name: 'Hoang Minh', phone: '0977000111', address: '21 Hung Vuong, Hue City', items: [{ ...p('COMBO-01'), qty: 3 }], shippingMethod: 'vip_b2b', shippingFee: 0, paymentMethod: 'BANK_QR', paymentStatus: 'AWAITING_CONFIRMATION', status: 'PENDING', daysAgo: 1, companyName: 'Hue Heritage Travel JSC', taxCode: '3301234567' }),
+  buildOrder({ code: 'VCH-2026-7290', name: 'Hoang Minh', phone: '0977000111', address: '21 Hung Vuong, Hue City', items: [{ ...p('COMBO-07'), qty: 12 }], shippingMethod: 'vip_b2b', shippingFee: 0, paymentMethod: 'BANK_QR', paymentStatus: 'AWAITING_CONFIRMATION', status: 'PENDING', daysAgo: 1, companyName: 'Hue Heritage Travel JSC', taxCode: '3301234567', discountRate: 0.05, giftWrap: 'tet', giftWrapFee: 60000, giftMessage: 'Cảm ơn bạn đã đồng hành cùng Hue Heritage. Chúc mừng năm mới!', giftFrom: 'Hue Heritage Travel' }),
   buildOrder({ code: 'VCH-2026-3307', name: 'Vo Thanh Tam', phone: '0909555444', address: '3 Pasteur, District 1, Ho Chi Minh City', items: [{ ...p('SP06'), qty: 1 }], shippingMethod: 'standard', shippingFee: 45000, paymentMethod: 'COD', paymentStatus: 'UNPAID', status: 'CANCELLED', daysAgo: 7 }),
 ];
+
+const CODES = { 'Traditional Ceramics': 'CE', 'Silk & Lacquer': 'SL', 'Tea & Incense': 'TI', 'Gift Bundles': 'GB' };
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// Fixed serials for the demo order, so the verify page can be shown with a memorable code.
+const FIXED_SERIALS = { 'VCH-2026-8821:SP01:1': 'VC-CE26-CHUDAU', 'VCH-2026-8821:SP01:2': 'VC-CE26-CHUDA2', 'VCH-2026-8821:SP03:1': 'VC-SL26-VANPHC' };
+
+function seedSerial(orderCode, productId, unit, category) {
+  const fixed = FIXED_SERIALS[`${orderCode}:${productId}:${unit}`];
+  if (fixed) return fixed;
+  const hash = crypto.createHash('sha256').update(`${orderCode}:${productId}:${unit}`).digest();
+  const tail = [...hash.subarray(0, 6)].map((b) => ALPHABET[b % ALPHABET.length]).join('');
+  return `VC-${CODES[category]}26-${tail}`;
+}
+
+function certificatesForSeed(order) {
+  const items = JSON.parse(order.itemsJson);
+  return items.flatMap((it) => {
+    const prod = initialProducts.find((x) => x.id === it.id);
+    return Array.from({ length: it.qty }, (_, k) => ({
+      serial: seedSerial(order.orderCode, it.id, k + 1, prod.category),
+      orderCode: order.orderCode,
+      productId: prod.id,
+      productName: prod.name,
+      category: prod.category,
+      village: prod.village,
+      artisan: prod.artisan,
+      ocop: prod.ocop,
+      unitNo: k + 1,
+      unitsInLine: it.qty,
+      status: order.status === 'CANCELLED' ? 'VOID' : 'VALID',
+      issuedAt: order.createdAt,
+    }));
+  });
+}
 
 async function main() {
   console.log(`🌱 Seeding V-CraftHub database with ${initialProducts.length} products...`);
@@ -562,6 +601,9 @@ async function main() {
 
   for (const order of sampleOrders) {
     await prisma.order.upsert({ where: { orderCode: order.orderCode }, update: {}, create: order });
+    if ((await prisma.certificate.count({ where: { orderCode: order.orderCode } })) === 0) {
+      await prisma.certificate.createMany({ data: certificatesForSeed(order) });
+    }
   }
 
   if ((await prisma.review.count()) === 0) {

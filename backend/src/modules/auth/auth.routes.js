@@ -80,8 +80,8 @@ router.post(
       throw badRequest(`Incorrect code. ${OTP_MAX_ATTEMPTS - entry.attempts} attempts left.`);
     }
     otpStore.delete(phone);
-    const token = signToken({ role: 'customer', phone }, '2h');
-    res.json({ data: { token, phone, expiresIn: 2 * 3600 } });
+    const token = signToken({ role: 'customer', phone }, '7d');
+    res.json({ data: { token, phone, expiresIn: 7 * 24 * 3600 } });
   })
 );
 

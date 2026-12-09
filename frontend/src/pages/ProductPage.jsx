@@ -4,6 +4,8 @@ import { useStore } from '../context/StoreContext.jsx';
 import { api } from '../lib/api.js';
 import { formatDate, formatVND } from '../lib/format.js';
 import ProductCard from '../components/ProductCard.jsx';
+import { journeyFor } from '../lib/craft.js';
+import { ELEMENTS, materialNote, productElement } from '../lib/fengshui.js';
 import { Badge, EmptyState, ProductImage, Spinner, Stars, StockLabel, btn, inputCls, labelCls } from '../components/ui.jsx';
 
 function ReviewForm({ productId, onAdded }) {
@@ -17,7 +19,7 @@ function ReviewForm({ productId, onAdded }) {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    const session = await requireCustomer('Verify your phone number so we can check whether you bought this item (verified purchase badge).');
+    const session = await requireCustomer('Sign in with your phone so we can check whether you bought this item (verified purchase badge).');
     if (!session) return;
     setBusy(true);
     try {
@@ -171,6 +173,18 @@ export default function ProductPage() {
               <dt className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Artisan</dt>
               <dd className="font-semibold">{product.artisan}</dd>
             </div>
+            <div className="col-span-2 border-t pt-3">
+              <dt className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Feng shui element</dt>
+              <dd>
+                <strong>
+                  {ELEMENTS[productElement(product)].vi} · {productElement(product)}
+                </strong>{' '}
+                <span className="text-stone-500">— {materialNote(productElement(product))}.</span>{' '}
+                <Link to="/advisor" className="text-xs font-semibold text-clay underline">
+                  Does it suit them?
+                </Link>
+              </dd>
+            </div>
           </dl>
 
           <p className="leading-relaxed text-stone-700">{product.desc}</p>
@@ -206,12 +220,35 @@ export default function ProductPage() {
           )}
 
           <ul className="space-y-2 rounded-2xl border border-stone-200 bg-cream p-4 text-sm text-stone-700">
-            <li>🛡️ 100% breakage insurance — free replacement if it arrives damaged.</li>
+            <li>🪪 Ships with a numbered Craft Passport. <Link to="/help/passport" className="underline">How to verify</Link></li>
+            <li>🛡️ 100% breakage insurance — report damage within 7 days for a free replacement.</li>
+            <li>🎁 Gift wrap & hand-written calligraphy card available at checkout.</li>
             <li>🧾 Companies can request a VAT e-invoice at checkout.</li>
             <li>↩️ Returns within 7 days for unused items. <Link to="/help/returns" className="underline">Details</Link></li>
           </ul>
         </div>
       </div>
+
+      <section className="rounded-3xl border border-stone-200 bg-white p-6">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-clay">Craft Passport</p>
+            <h2 className="font-serif text-2xl font-bold">How this piece is made</h2>
+          </div>
+          <p className="text-xs text-stone-500">
+            By {product.artisan} · {product.village}
+          </p>
+        </div>
+        <ol className="mt-4 grid gap-3 sm:grid-cols-5">
+          {journeyFor(product.category).map(([title, text], i) => (
+            <li key={title} className="rounded-2xl bg-cream p-3 text-xs">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-forest text-xs font-bold text-white">{i + 1}</span>
+              <p className="mt-2 font-bold text-stone-900">{title}</p>
+              <p className="mt-1 text-stone-600">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <section id="reviews" className="grid gap-8 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

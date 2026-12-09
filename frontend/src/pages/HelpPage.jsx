@@ -31,13 +31,55 @@ function Shipping() {
   );
 }
 
+function Corporate() {
+  const { config } = useStore();
+  return (
+    <>
+      <p>Companies use V-CraftHub for Tết, partner and staff gifts. Tick <em>Company order</em> at checkout and enter your tax code to get:</p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>a VAT e-invoice for the order;</li>
+        <li>a volume discount on merchandise, applied automatically by our server:</li>
+      </ul>
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr className="border-b text-[11px] uppercase tracking-wider text-stone-500">
+            <th className="py-2">Units in one order</th>
+            <th className="py-2 text-right">Discount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(config.b2bTiers || []).map((t) => (
+            <tr key={t.minUnits} className="border-b border-stone-100">
+              <td className="py-2">{t.minUnits}+ units</td>
+              <td className="py-2 text-right font-bold">{Math.round(t.rate * 100)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>Add Tết gift boxes or lacquer keepsake boxes and a hand-written calligraphy card at checkout. VIP B2B freight is free from 5,000,000 ₫. Each piece comes with its own numbered Craft Passport, so your partners know the gift is genuine.</p>
+    </>
+  );
+}
+
 const PAGES = {
+  corporate: { title: 'Corporate gifting', body: <Corporate /> },
+  passport: {
+    title: 'Craft Passport (authenticity)',
+    body: (
+      <>
+        <p>Every piece we sell gets a numbered certificate, for example <code>VC-CE26-CHUDAU</code>: VC = V-CraftHub, CE = ceramics, 26 = year issued, then six random characters that cannot be guessed.</p>
+        <p>The certificate names the craft village, the artisan and the OCOP rating, and carries a QR code. Scanning it opens <Link to="/verify" className="underline">our verification page</Link>, which checks the serial against our registry.</p>
+        <p>If an order is cancelled, its serials are marked <em>void</em>. A serial that is void or not found means the piece did not come from V-CraftHub.</p>
+        <p>The public page shows only the buyer’s initials, never a phone number or address.</p>
+      </>
+    ),
+  },
   shipping: { title: 'Shipping & delivery', body: <Shipping /> },
   returns: {
     title: 'Returns & breakage claims',
     body: (
       <>
-        <p><strong>Breakage:</strong> if an item arrives damaged, take a photo before signing for the parcel (or within 24 hours) and contact us. We send a free replacement or a full refund.</p>
+        <p><strong>Breakage insurance:</strong> if an item arrives cracked or broken, open the order page and press <em>Report it here</em> within 7 days of delivery. Describe the damage; the store reviews the claim and sends a free insured replacement (or a full refund). You can follow the claim status on the same page.</p>
         <p><strong>Returns:</strong> unused items in their original packaging can be returned within 7 days of delivery. Tea, incense and food products can only be returned if the seal is unopened.</p>
         <p><strong>Refunds</strong> are made to the original payment method within 5–7 working days after we receive the item.</p>
         <p><strong>Cancelling:</strong> you can cancel an order yourself on the order page until it is packed.</p>

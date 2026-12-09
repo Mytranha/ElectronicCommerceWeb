@@ -16,6 +16,7 @@ export default function AdminOrders() {
   const { toast, loadProducts } = useStore();
   const [params, setParams] = useSearchParams();
   const status = params.get('status') || '';
+  const claims = params.get('claims') === 'open';
   const [search, setSearch] = useState('');
   const [orders, setOrders] = useState(null);
   const [busyCode, setBusyCode] = useState('');
@@ -23,11 +24,12 @@ export default function AdminOrders() {
   const load = useCallback(() => {
     const qs = new URLSearchParams();
     if (status) qs.set('status', status);
+    if (claims) qs.set('claims', 'open');
     if (search.trim()) qs.set('search', search.trim());
     return adminApi(`/orders?${qs}`)
       .then(setOrders)
       .catch((e) => toast(e.message, 'error'));
-  }, [adminApi, status, search, toast]);
+  }, [adminApi, status, claims, search, toast]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -60,12 +62,19 @@ export default function AdminOrders() {
           <button
             key={s || 'all'}
             onClick={() => setParams(s ? { status: s } : {}, { replace: true })}
-            aria-pressed={status === s}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${status === s ? 'bg-stone-900 text-white' : 'bg-white text-stone-700'}`}
+            aria-pressed={!claims && status === s}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${!claims && status === s ? 'bg-stone-900 text-white' : 'bg-white text-stone-700'}`}
           >
             {s ? ORDER_STATUS_META[s].short : 'All'}
           </button>
         ))}
+        <button
+          onClick={() => setParams({ claims: 'open' }, { replace: true })}
+          aria-pressed={claims}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${claims ? 'bg-red-700 text-white' : 'bg-red-50 text-red-800'}`}
+        >
+          🛡️ Open claims
+        </button>
         <label htmlFor="ao-search" className="sr-only">
           Search orders
         </label>
@@ -96,6 +105,11 @@ export default function AdminOrders() {
                         {o.paymentMethod === 'BANK_QR' ? 'VietQR' : 'COD'} · {PAYMENT_STATUS_META[o.paymentStatus].label}
                       </Badge>
                       {o.taxCode && <Badge tone="bg-purple-100 text-purple-900">B2B · {o.taxCode}</Badge>}
+                      {o.discountAmount > 0 && <Badge tone="bg-emerald-100 text-emerald-900">−{Math.round(o.discountRate * 100)}% volume</Badge>}
+                      {(o.giftMessage || o.giftWrap !== 'none') && <Badge tone="bg-rose-100 text-rose-900">🎁 Gift{o.giftMessage ? ' + card' : ''}</Badge>}
+                      {o.claimStatus && (
+                        <Badge tone={o.claimStatus === 'REQUESTED' ? 'bg-red-100 text-red-900' : 'bg-stone-100 text-stone-700'}>🛡️ Claim {o.claimStatus.toLowerCase()}</Badge>
+                      )}
                     </div>
                     <p>
                       <strong>{o.customerName}</strong> · {o.phone} · <span className="text-stone-500">{formatDateTime(o.createdAt)}</span>
@@ -103,9 +117,38 @@ export default function AdminOrders() {
                     <p className="text-stone-600">{o.address}</p>
                     <p className="text-stone-600">{o.items.map((it) => `${it.name} × ${it.qty}`).join(', ')}</p>
                     {o.note && <p className="text-xs italic text-stone-500">Customer note: {o.note}</p>}
+                    {o.giftMessage && (
+                      <p className="text-xs text-rose-900">
+                        🖋️ Card to write: “{o.giftMessage.split(/\r?\n/).join(' — ')}”{o.giftFrom ? ` — signed ${o.giftFrom}` : ''}
+                      </p>
+                    )}
                   </div>
                   <p className="text-lg font-bold text-clay">{formatVND(o.totalAmount)}</p>
                 </div>
+
+                {o.claimStatus === 'REQUESTED' && (
+                  <div className="mt-3 space-y-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-950">
+                    <p>
+                      <strong>Breakage claim:</strong> {o.claimNote}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        disabled={busy}
+                        onClick={() => run(o.orderCode, `/orders/${o.orderCode}/claim`, { decision: 'APPROVED' }, `${o.orderCode}: replacement approved`)}
+                        className="rounded-xl bg-forest px-3 py-1.5 font-bold text-white disabled:opacity-50"
+                      >
+                        Approve – send replacement
+                      </button>
+                      <button
+                        disabled={busy}
+                        onClick={() => run(o.orderCode, `/orders/${o.orderCode}/claim`, { decision: 'REJECTED' }, `${o.orderCode}: claim rejected`)}
+                        className="rounded-xl bg-white px-3 py-1.5 font-bold text-red-800 ring-1 ring-red-200 disabled:opacity-50"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
                   {busy && <Spinner className="h-4 w-4 text-clay" />}

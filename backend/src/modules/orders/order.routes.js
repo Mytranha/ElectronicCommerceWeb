@@ -7,7 +7,7 @@ import { requireAdmin, requireCustomer } from '../../middlewares/auth.js';
 import { rateLimit } from '../../middlewares/rateLimit.js';
 import { asyncHandler, badRequest, notFound, unauthorized } from '../../utils/http.js';
 import { cleanText } from '../../utils/validate.js';
-import { createOrder, changeStatus, changePayment, serializeOrder } from './order.service.js';
+import { createOrder, changeStatus, changePayment, serializeOrder, requestClaim, resolveClaim } from './order.service.js';
 
 const router = Router();
 
@@ -45,7 +45,8 @@ router.get(
     const order = await prisma.order.findUnique({ where: { orderCode: req.params.code } });
     if (!order || (viewer.role === 'customer' && order.phone !== viewer.phone)) throw notFound('Order not found.');
     if (!['customer', 'admin'].includes(viewer.role)) throw unauthorized();
-    res.json({ data: serializeOrder(order) });
+    const certificates = await prisma.certificate.findMany({ where: { orderCode: order.orderCode }, orderBy: [{ productId: 'asc' }, { unitNo: 'asc' }] });
+    res.json({ data: { ...serializeOrder(order), certificates } });
   })
 );
 
@@ -73,6 +74,16 @@ router.post(
   })
 );
 
+router.post(
+  '/:code/claim',
+  requireCustomer,
+  asyncHandler(async (req, res) => {
+    const order = await prisma.order.findUnique({ where: { orderCode: req.params.code } });
+    if (!order || order.phone !== req.customer.phone) throw notFound('Order not found.');
+    res.json({ data: await requestClaim(order, req.body?.note) });
+  })
+);
+
 // ---------- Admin ----------
 router.get(
   '/',
@@ -80,6 +91,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const where = {};
     if (req.query.status && ORDER_STATUSES.includes(req.query.status)) where.status = req.query.status;
+    if (req.query.claims === 'open') where.claimStatus = 'REQUESTED';
     if (req.query.search) {
       const q = String(req.query.search);
       where.OR = [{ orderCode: { contains: q } }, { customerName: { contains: q } }, { phone: { contains: q } }];
@@ -107,6 +119,14 @@ router.patch(
     const paymentStatus = String(req.body?.paymentStatus || '');
     if (!PAYMENT_STATUSES.includes(paymentStatus)) throw badRequest(`Payment status must be one of: ${PAYMENT_STATUSES.join(', ')}.`);
     res.json({ data: await changePayment(req.params.code, paymentStatus) });
+  })
+);
+
+router.patch(
+  '/:code/claim',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    res.json({ data: await resolveClaim(req.params.code, String(req.body?.decision || ''), req.body?.note) });
   })
 );
 
