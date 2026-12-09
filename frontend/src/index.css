@@ -1,9 +1,40 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
 
+@theme {
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --color-cream: #FAF6F0;
+  --color-clay: #B84A27;
+  --color-clay-dark: #9E3B1E;
+  --color-forest: #1B4D3E;
+  --color-forest-dark: #143D30;
+}
+
+html { scroll-behavior: smooth; }
 body {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  background-color: #FAF6F0;
-  color: #1F2937;
-  margin: 0;
-  padding: 0;
+  font-family: var(--font-sans);
+  background-color: var(--color-cream);
+  color: #1c1917;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible keyboard focus for accessibility */
+:focus-visible { outline: 3px solid #E9A23B; outline-offset: 2px; border-radius: 6px; }
+
+.scrollbar-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 999px; }
+
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.animate-toast { animation: toast-in .2s ease-out; }
+
+/* Printable invoice: hide everything except the invoice */
+@media print {
+  body { background: white; }
+  .no-print { display: none !important; }
+  .print-area { box-shadow: none !important; border: none !important; margin: 0 !important; max-width: none !important; }
+}
+
+/* Tailwind v4 defaults borders to currentColor; use a soft stone tone like v3 */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-stone-200, #e7e5e4); }
 }

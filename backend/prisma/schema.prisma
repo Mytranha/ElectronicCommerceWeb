@@ -16,26 +16,51 @@ model Product {
   artisan   String
   ocop      Int      @default(5)
   price     Int
+  stock     Int      @default(20)
+  active    Boolean  @default(true) // false = archived (hidden from shop, kept for order history)
   image     String
   featured  Int      @default(99)
   desc      String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  reviews   Review[]
 }
 
 model Order {
-  id            String   @id @default(cuid())
-  orderCode     String   @unique
-  customerName  String
-  phone         String?  // Số điện thoại giao hàng
-  address       String?  // Địa chỉ giao hàng chi tiết
-  companyName   String?
-  taxCode       String?  // Mã số thuế xuất e-Invoice theo NĐ 123/2020/NĐ-CP
-  totalAmount   Int
-  vatAmount     Int
-  status        String   @default("Đang xử lý") // Trạng thái đơn hàng: Đang xử lý, Đang giao, Đã giao,...
-  trackingNote  String?  // <-- BỔ SUNG: Ghi chú vận chuyển từ phía Admin
-  invoiceIssued Boolean  @default(true)
-  itemsJson     String   // Lưu danh sách sản phẩm trong đơn
-  createdAt     DateTime @default(now())
+  id             String   @id @default(cuid())
+  orderCode      String   @unique
+  customerName   String
+  phone          String
+  address        String
+  note           String?
+  companyName    String?
+  taxCode        String? // B2B e-invoice request (Decree 123/2020/ND-CP)
+  subtotal       Int      @default(0)
+  vatAmount      Int
+  shippingMethod String   @default("standard")
+  shippingFee    Int      @default(0)
+  totalAmount    Int
+  paymentMethod  String   @default("COD") // COD | BANK_QR
+  paymentStatus  String   @default("UNPAID") // UNPAID | AWAITING_CONFIRMATION | PAID | REFUNDED
+  status         String   @default("PENDING") // PENDING | CONFIRMED | PACKED | SHIPPING | DELIVERED | CANCELLED
+  trackingNote   String?
+  historyJson    String   @default("[]") // [{status, note, at}]
+  invoiceIssued  Boolean  @default(false)
+  itemsJson      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  rating    Int
+  comment   String
+  verified  Boolean  @default(false) // true if this phone has a delivered order containing the product
+  createdAt DateTime @default(now())
+
+  @@index([productId])
 }

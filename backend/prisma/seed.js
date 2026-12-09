@@ -506,39 +506,69 @@ const initialProducts = [
   }
 ];
 
-async function main() {
-  console.log('🌱 Seeding V-CraftHub database with 38 English products & bundles...');
+// Deterministic stock levels so the demo shows in-stock, low-stock and sold-out states
+const stockFor = (index) => {
+  if (index === 13) return 0; // one sold-out item
+  if (index % 9 === 4) return 3; // a few low-stock items
+  return 12 + ((index * 7) % 30);
+};
 
-  for (const item of initialProducts) {
-    await prisma.product.upsert({
-      where: { id: item.id },
-      update: item,
-      create: item,
-    });
+const sampleReviews = [
+  { productId: 'SP01', name: 'Nguyen Thu Ha', phone: '0903123456', rating: 5, comment: 'The gold leaf detail is stunning. It arrived perfectly packed, not a single scratch.', verified: true },
+  { productId: 'SP01', name: 'David Tran', phone: '0911222333', rating: 4, comment: 'Beautiful vase and a great gift for my parents. Delivery took 3 days.', verified: false },
+  { productId: 'SP02', name: 'Le Van Phuc', phone: '0988777666', rating: 5, comment: 'The clay keeps the tea warm for a long time. Very authentic Bat Trang work.', verified: false },
+  { productId: 'SP03', name: 'Pham Lan Anh', phone: '0903123456', rating: 5, comment: 'Soft, light and the lotus pattern is elegant. Bought two more for colleagues.', verified: true },
+  { productId: 'SP05', name: 'Hoang Minh', phone: '0977000111', rating: 4, comment: 'Rich and smooth flavour. Packaging could be more premium for gifting.', verified: false },
+];
+
+const day = 24 * 60 * 60 * 1000;
+const at = (daysAgo) => new Date(Date.now() - daysAgo * day);
+
+function buildOrder({ code, name, phone, address, items, shippingMethod, shippingFee, paymentMethod, paymentStatus, status, daysAgo, companyName = null, taxCode = null }) {
+  const subtotal = items.reduce((s, it) => s + it.price * it.qty, 0);
+  const vatAmount = Math.round(subtotal * 0.08);
+  const steps = ['PENDING', 'CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED'];
+  const reached = status === 'CANCELLED' ? ['PENDING', 'CANCELLED'] : steps.slice(0, steps.indexOf(status) + 1);
+  const history = reached.map((st, i) => ({ status: st, note: null, at: new Date(at(daysAgo).getTime() + i * 6 * 3600 * 1000).toISOString() }));
+  return {
+    orderCode: code, customerName: name, phone, address, companyName, taxCode,
+    subtotal, vatAmount, shippingMethod, shippingFee, totalAmount: subtotal + vatAmount + shippingFee,
+    paymentMethod, paymentStatus, status, historyJson: JSON.stringify(history),
+    invoiceIssued: Boolean(taxCode), itemsJson: JSON.stringify(items), createdAt: at(daysAgo),
+  };
+}
+
+const p = (id) => {
+  const prod = initialProducts.find((x) => x.id === id);
+  return { id: prod.id, name: prod.name, price: prod.price, category: prod.category };
+};
+
+const sampleOrders = [
+  buildOrder({ code: 'VCH-2026-8821', name: 'Nguyen Minh Quan', phone: '0903123456', address: '12 Le Loi, Ben Nghe Ward, District 1, Ho Chi Minh City', items: [{ ...p('SP01'), qty: 2 }, { ...p('SP03'), qty: 1 }], shippingMethod: 'vip_b2b', shippingFee: 0, paymentMethod: 'BANK_QR', paymentStatus: 'PAID', status: 'DELIVERED', daysAgo: 12, companyName: 'Asia International Trading Co., Ltd', taxCode: '0316889921' }),
+  buildOrder({ code: 'VCH-2026-4410', name: 'Tran Thi Mai', phone: '0911222333', address: '45 Nguyen Trai, Thanh Xuan, Hanoi', items: [{ ...p('SP02'), qty: 1 }], shippingMethod: 'standard', shippingFee: 45000, paymentMethod: 'COD', paymentStatus: 'PAID', status: 'DELIVERED', daysAgo: 9 }),
+  buildOrder({ code: 'VCH-2026-5032', name: 'Le Van Phuc', phone: '0988777666', address: '7 Tran Phu, Hai Chau, Da Nang', items: [{ ...p('SP05'), qty: 2 }, { ...p('SP07'), qty: 1 }], shippingMethod: 'standard', shippingFee: 45000, paymentMethod: 'BANK_QR', paymentStatus: 'PAID', status: 'SHIPPING', daysAgo: 5 }),
+  buildOrder({ code: 'VCH-2026-6178', name: 'Pham Lan Anh', phone: '0903123456', address: '88 Vo Van Tan, District 3, Ho Chi Minh City', items: [{ ...p('SP04'), qty: 1 }], shippingMethod: 'express', shippingFee: 95000, paymentMethod: 'COD', paymentStatus: 'UNPAID', status: 'PACKED', daysAgo: 3 }),
+  buildOrder({ code: 'VCH-2026-7290', name: 'Hoang Minh', phone: '0977000111', address: '21 Hung Vuong, Hue City', items: [{ ...p('COMBO-01'), qty: 3 }], shippingMethod: 'vip_b2b', shippingFee: 0, paymentMethod: 'BANK_QR', paymentStatus: 'AWAITING_CONFIRMATION', status: 'PENDING', daysAgo: 1, companyName: 'Hue Heritage Travel JSC', taxCode: '3301234567' }),
+  buildOrder({ code: 'VCH-2026-3307', name: 'Vo Thanh Tam', phone: '0909555444', address: '3 Pasteur, District 1, Ho Chi Minh City', items: [{ ...p('SP06'), qty: 1 }], shippingMethod: 'standard', shippingFee: 45000, paymentMethod: 'COD', paymentStatus: 'UNPAID', status: 'CANCELLED', daysAgo: 7 }),
+];
+
+async function main() {
+  console.log(`🌱 Seeding V-CraftHub database with ${initialProducts.length} products...`);
+
+  for (const [index, item] of initialProducts.entries()) {
+    const data = { ...item, stock: stockFor(index), active: true };
+    await prisma.product.upsert({ where: { id: item.id }, update: data, create: data });
   }
 
-  await prisma.order.upsert({
-    where: { orderCode: 'VCH-2026-8821' },
-    update: {},
-    create: {
-      orderCode: 'VCH-2026-8821',
-      customerName: 'Nguyen Minh Quan',
-      phone: '0903123456',
-      address: 'District 1, Ho Chi Minh City',
-      companyName: 'Asia International Trading Co., Ltd (B2B)',
-      taxCode: '0316889921',
-      totalAmount: 8629200,
-      vatAmount: 639200,
-      status: 'In Transit (100% Breakage Insurance)',
-      invoiceIssued: true,
-      itemsJson: JSON.stringify([
-        { id: 'SP01', name: 'Chu Dau 24K Gold Ceramic Vase', qty: 2, price: 3450000 },
-        { id: 'SP03', name: 'Van Phuc Lotus Silk Scarf', qty: 1, price: 980000 }
-      ])
-    }
-  });
+  for (const order of sampleOrders) {
+    await prisma.order.upsert({ where: { orderCode: order.orderCode }, update: {}, create: order });
+  }
 
-  console.log('✅ Successfully seeded 38 products across all categories!');
+  if ((await prisma.review.count()) === 0) {
+    await prisma.review.createMany({ data: sampleReviews });
+  }
+
+  console.log(`✅ Seeded ${initialProducts.length} products, ${sampleOrders.length} sample orders and ${sampleReviews.length} reviews.`);
 }
 
 main()

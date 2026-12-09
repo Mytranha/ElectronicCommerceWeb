@@ -25,3 +25,5 @@ yarn-debug.log*
 yarn-error.log*
 *.log
 .prisma/
+# Personal demo notes
+V-CraftHub-Demo-Script.pdf
